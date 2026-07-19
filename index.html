@@ -1,0 +1,1926 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LeetTutor — Python execution visualizer for LeetCode</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;700&family=Outfit:wght@300;400;500;600;700&display=swap');
+
+        :root {
+            --bg:          #07080d;
+            --panel-bg:    rgba(14, 16, 28, 0.85);
+            --border:      rgba(255,255,255,0.06);
+            --text:        #f1f2f6;
+            --muted:       #8b92a5;
+            --cyan:        #00e5ff;
+            --purple:      #9d4edd;
+            --pink:        #ff3366;
+            --yellow:      #ffd60a;
+            --green:       #00e676;
+            --grad:        linear-gradient(135deg,var(--cyan),var(--purple));
+            --card-shadow: 0 8px 32px rgba(0,0,0,0.45);
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-image:
+                radial-gradient(at 0% 0%, rgba(157,78,221,.1) 0, transparent 50%),
+                radial-gradient(at 100% 100%, rgba(0,229,255,.07) 0, transparent 50%);
+            background-attachment: fixed;
+        }
+
+        /* ── Top bar ── */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.9rem 2rem;
+            border-bottom: 1px solid var(--border);
+            background: rgba(7,8,13,.9);
+            backdrop-filter: blur(20px);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            flex-shrink: 0;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-dot {
+            width: 10px; height: 10px;
+            border-radius: 50%;
+            background: var(--cyan);
+            box-shadow: 0 0 10px var(--cyan);
+            animation: pulse 2s infinite alternate;
+        }
+
+        .brand-name {
+            font-size: 1.3rem;
+            font-weight: 700;
+            background: var(--grad);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .topbar-right {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .badge-engine {
+            font-size: 0.72rem;
+            padding: 4px 10px;
+            border-radius: 20px;
+            background: rgba(255,255,255,.02);
+            border: 1px solid var(--border);
+            color: var(--muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .badge-engine.ready {
+            border-color: rgba(0,230,118,.25);
+            color: var(--green);
+        }
+
+        .badge-engine .dot {
+            width: 6px; height: 6px;
+            border-radius: 50%;
+            background: var(--green);
+            box-shadow: 0 0 5px var(--green);
+        }
+
+        .spinner-sm {
+            width: 10px; height: 10px;
+            border: 2px solid transparent;
+            border-top-color: var(--cyan);
+            border-radius: 50%;
+            animation: spin .8s linear infinite;
+        }
+
+        .ext-badge {
+            font-size: 0.72rem;
+            padding: 4px 10px;
+            border-radius: 20px;
+            background: rgba(157,78,221,.08);
+            border: 1px solid rgba(157,78,221,.2);
+            color: #c77dff;
+        }
+
+        /* ── Main workspace ── */
+        .workspace {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            grid-template-rows: auto 1fr;
+            gap: 0;
+            min-height: 0;
+        }
+
+        /* ── Input panel (top-left) ── */
+        .input-panel {
+            grid-column: 1;
+            grid-row: 1;
+            padding: 1.25rem 1.5rem 1rem;
+            border-right: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .panel-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: var(--muted);
+            margin-bottom: 2px;
+        }
+
+        .code-textarea {
+            width: 100%;
+            min-height: 180px;
+            background: rgba(0,0,0,.3);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px 14px;
+            color: var(--text);
+            font-family: 'Fira Code', monospace;
+            font-size: 0.82rem;
+            line-height: 1.6;
+            resize: vertical;
+            transition: border-color .2s;
+        }
+
+        .code-textarea:focus {
+            outline: none;
+            border-color: var(--cyan);
+            box-shadow: 0 0 0 3px rgba(0,229,255,.08);
+        }
+
+        .call-row {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .call-prefix {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.78rem;
+            color: var(--muted);
+            white-space: nowrap;
+        }
+
+        .call-input {
+            flex: 1;
+            background: rgba(0,0,0,.25);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 12px;
+            color: var(--text);
+            font-family: 'Fira Code', monospace;
+            font-size: 0.82rem;
+            transition: border-color .2s;
+        }
+
+        .call-input:focus {
+            outline: none;
+            border-color: var(--cyan);
+        }
+
+        .run-btn {
+            padding: 9px 20px;
+            border-radius: 8px;
+            border: none;
+            background: var(--grad);
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.88rem;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: opacity .2s, transform .15s;
+        }
+
+        .run-btn:hover { opacity: .9; transform: translateY(-1px); }
+        .run-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+
+        .input-error {
+            font-size: 0.8rem;
+            color: var(--pink);
+            background: rgba(255,51,102,.06);
+            border: 1px solid rgba(255,51,102,.2);
+            border-radius: 8px;
+            padding: 7px 12px;
+            display: none;
+        }
+
+        .truncation-warning {
+            font-size: 0.8rem;
+            color: var(--yellow);
+            background: rgba(255,214,10,.06);
+            border: 1px solid rgba(255,214,10,.25);
+            border-radius: 8px;
+            padding: 7px 12px;
+            display: none;
+            line-height: 1.5;
+        }
+
+        .example-btns {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .example-btn {
+            font-size: 0.72rem;
+            padding: 4px 10px;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            background: rgba(255,255,255,.02);
+            color: var(--muted);
+            cursor: pointer;
+            transition: all .2s;
+        }
+
+        .example-btn:hover {
+            background: rgba(0,229,255,.06);
+            border-color: rgba(0,229,255,.25);
+            color: var(--cyan);
+        }
+
+        /* ── Code view panel (bottom-left) ── */
+        .code-panel {
+            grid-column: 1;
+            grid-row: 2;
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .code-panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: .6rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+            background: rgba(0,0,0,.2);
+            flex-shrink: 0;
+        }
+
+        .code-legend {
+            display: flex;
+            gap: 14px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 0.68rem;
+            color: var(--muted);
+        }
+
+        .legend-bar {
+            width: 10px; height: 10px;
+            border-radius: 2px;
+        }
+
+        .legend-bar.last { background: rgba(0,230,118,.25); border-left: 2px solid var(--green); }
+        .legend-bar.next { background: rgba(0,229,255,.25); border-left: 2px solid var(--cyan); }
+
+        .code-view {
+            flex: 1;
+            overflow: auto;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.78rem;
+            line-height: 1.65;
+            padding: 8px 0;
+        }
+
+        .code-row {
+            display: flex;
+            width: 100%;
+            min-height: 1.65em;
+        }
+
+        .line-num {
+            width: 36px;
+            text-align: right;
+            padding-right: 10px;
+            color: var(--muted);
+            user-select: none;
+            border-right: 1px solid rgba(255,255,255,.04);
+            margin-right: 10px;
+            flex-shrink: 0;
+        }
+
+        .line-text { white-space: pre; flex: 1; }
+
+        .code-row.line-last {
+            background: rgba(0,230,118,.07);
+            border-left: 2.5px solid var(--green);
+        }
+
+        .code-row.line-last .line-num { color: var(--green); }
+
+        .code-row.line-next {
+            background: rgba(0,229,255,.07);
+            border-left: 2.5px solid var(--cyan);
+        }
+
+        .code-row.line-next .line-num { color: var(--cyan); }
+
+        .code-placeholder {
+            padding: 2rem;
+            color: var(--muted);
+            font-size: 0.88rem;
+            text-align: center;
+            line-height: 1.8;
+        }
+
+        /* ── Memory / Trace panel (right column) ── */
+        .right-panel {
+            grid-column: 2;
+            grid-row: 1 / span 2;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .tab-bar {
+            display: flex;
+            border-bottom: 1px solid var(--border);
+            background: rgba(0,0,0,.2);
+            flex-shrink: 0;
+        }
+
+        .tab-btn {
+            padding: .65rem 1.2rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+            transition: all .2s;
+        }
+
+        .tab-btn.active {
+            color: var(--cyan);
+            border-bottom-color: var(--cyan);
+            background: rgba(0,229,255,.03);
+        }
+
+        .tab-content { display: none; flex: 1; overflow: auto; }
+        .tab-content.active { display: flex; flex-direction: column; }
+
+        /* ── Memory inspector ── */
+        .memory-body {
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .frame-card {
+            border: 1px solid rgba(157,78,221,.18);
+            background: rgba(157,78,221,.02);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .frame-card.active {
+            border-color: rgba(0,229,255,.35);
+            background: rgba(0,229,255,.03);
+            box-shadow: 0 0 0 1px rgba(0,229,255,.08), 0 8px 20px rgba(0,229,255,.06);
+        }
+
+        .frame-active-badge {
+            font-size: 0.62rem;
+            text-transform: uppercase;
+            letter-spacing: .05em;
+            font-weight: 700;
+            color: var(--bg);
+            background: var(--cyan);
+            padding: 2px 8px;
+            border-radius: 10px;
+        }
+
+        .frame-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 7px 12px;
+            background: rgba(157,78,221,.05);
+            border-bottom: 1px solid rgba(157,78,221,.12);
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--purple);
+        }
+
+        .frame-depth {
+            font-weight: 400;
+            color: var(--muted);
+        }
+
+        .frame-vars {
+            padding: 10px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .var-block { display: flex; flex-direction: column; gap: 4px; }
+
+        .var-block.var-changed {
+            padding: 6px 8px;
+            margin: -6px -8px;
+            border-radius: 8px;
+            background: rgba(255,214,10,.06);
+            border: 1px solid rgba(255,214,10,.25);
+            animation: var-flash .6s ease;
+        }
+
+        .changed-badge {
+            font-size: 0.6rem;
+            text-transform: uppercase;
+            letter-spacing: .04em;
+            font-weight: 700;
+            color: var(--bg);
+            background: var(--yellow);
+            padding: 1px 6px;
+            border-radius: 8px;
+        }
+
+        @keyframes var-flash {
+            0%   { background: rgba(255,214,10,.28); }
+            100% { background: rgba(255,214,10,.06); }
+        }
+
+        .result-banner {
+            border: 1px solid rgba(0,230,118,.3);
+            background: rgba(0,230,118,.05);
+            border-radius: 10px;
+            padding: 14px;
+            box-shadow: 0 0 24px rgba(0,230,118,.08);
+        }
+
+        .result-banner-label {
+            font-size: 0.85rem;
+            font-weight: 700;
+            color: var(--green);
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .var-meta {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.72rem;
+            color: var(--muted);
+        }
+
+        .var-name {
+            font-family: 'Fira Code', monospace;
+            font-weight: 700;
+            color: var(--yellow);
+        }
+
+        .var-type {
+            font-size: 0.62rem;
+            text-transform: uppercase;
+            color: var(--purple);
+        }
+
+        .prim-val {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.8rem;
+            background: rgba(255,255,255,.03);
+            border: 1px solid var(--border);
+            border-radius: 5px;
+            padding: 2px 8px;
+            display: inline-block;
+        }
+
+        /* Array tape */
+        .vis-array { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+
+        .arr-cell {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background: rgba(0,229,255,.03);
+            border: 1px solid rgba(0,229,255,.15);
+            border-radius: 5px;
+            min-width: 30px;
+            padding: 3px 5px;
+        }
+
+        .arr-val {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: var(--cyan);
+        }
+
+        .arr-idx { font-size: 0.58rem; color: var(--muted); }
+
+        /* 2-D matrix */
+        .vis-matrix { border-collapse: collapse; margin-top: 3px; font-size: 0.72rem; }
+        .vis-matrix td {
+            border: 1px solid var(--border);
+            padding: 4px 8px;
+            text-align: center;
+            font-family: 'Fira Code', monospace;
+            background: rgba(255,255,255,.01);
+        }
+
+        /* Linked list */
+        .vis-list {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            flex-wrap: wrap;
+            background: rgba(0,230,118,.02);
+            border: 1px dashed rgba(0,230,118,.18);
+            border-radius: 7px;
+            padding: 7px;
+            margin-top: 2px;
+            font-family: 'Fira Code', monospace;
+        }
+
+        .list-node {
+            background: rgba(0,230,118,.06);
+            border: 1px solid rgba(0,230,118,.3);
+            border-radius: 50%;
+            width: 30px; height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--green);
+        }
+
+        .list-arrow { color: var(--purple); font-size: 0.8rem; }
+        .list-null { color: var(--muted); font-size: 0.68rem; font-style: italic; }
+
+        /* Tree */
+        .vis-tree {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.72rem;
+            background: rgba(157,78,221,.02);
+            border: 1px dashed rgba(157,78,221,.18);
+            border-radius: 7px;
+            padding: 7px;
+            margin-top: 2px;
+            line-height: 1.5;
+        }
+
+        .tree-val { color: var(--purple); font-weight: 700; }
+        .tree-child { margin-left: 14px; }
+
+        /* Dict / map */
+        .vis-map {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: 4px;
+            margin-top: 2px;
+        }
+
+        .map-entry {
+            border: 1px solid rgba(255,51,102,.18);
+            background: rgba(255,51,102,.02);
+            border-radius: 5px;
+            padding: 3px;
+            text-align: center;
+        }
+
+        .map-key {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: var(--pink);
+            border-bottom: 1px dashed rgba(255,51,102,.15);
+            padding-bottom: 1px;
+        }
+
+        .map-val-cell {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.72rem;
+            color: var(--green);
+        }
+
+        /* Set */
+        .vis-set {
+            display: flex;
+            gap: 4px;
+            flex-wrap: wrap;
+            background: rgba(255,193,7,.02);
+            border: 1px dashed rgba(255,193,7,.18);
+            border-radius: 7px;
+            padding: 7px;
+            margin-top: 2px;
+        }
+
+        .set-item {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.72rem;
+            background: rgba(255,193,7,.05);
+            border: 1px solid rgba(255,193,7,.2);
+            border-radius: 4px;
+            padding: 2px 6px;
+            color: var(--yellow);
+        }
+
+        .empty-note {
+            font-size: 0.76rem;
+            color: var(--muted);
+            font-style: italic;
+        }
+
+        /* ── Trace matrix tab ── */
+        .trace-scroll { flex: 1; overflow: auto; }
+
+        .trace-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.72rem;
+        }
+
+        .trace-table th, .trace-table td {
+            border: 1px solid var(--border);
+            padding: 6px 10px;
+            font-family: 'Fira Code', monospace;
+            text-align: left;
+            white-space: nowrap;
+        }
+
+        .trace-table th {
+            background: rgba(255,255,255,.02);
+            color: var(--purple);
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+        }
+
+        .trace-table tr { cursor: pointer; transition: background .12s; }
+        .trace-table tr:hover { background: rgba(255,255,255,.02); }
+        .trace-table tr.active { background: rgba(0,229,255,.08); }
+
+        /* ── Complexity tab ── */
+        .complexity-body {
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .complexity-cards {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .complexity-card {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+            background: rgba(255,255,255,.015);
+        }
+
+        .complexity-card-label {
+            font-size: 0.68rem;
+            text-transform: uppercase;
+            letter-spacing: .06em;
+            color: var(--muted);
+            margin-bottom: 8px;
+        }
+
+        .complexity-badge-big {
+            display: inline-block;
+            font-family: 'Fira Code', monospace;
+            font-size: 1.3rem;
+            font-weight: 700;
+            padding: 4px 14px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+
+        .complexity-confidence {
+            font-size: 0.65rem;
+            color: var(--muted);
+            margin-left: 8px;
+            text-transform: uppercase;
+        }
+
+        .complexity-why-toggle {
+            font-size: 0.72rem;
+            color: var(--cyan);
+            cursor: pointer;
+            background: none;
+            border: none;
+            padding: 0;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        .complexity-reasons {
+            list-style: none;
+            margin-top: 8px;
+            padding-left: 0;
+            display: none;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .complexity-reasons.open { display: flex; }
+
+        .complexity-reasons li {
+            font-size: 0.75rem;
+            color: var(--muted);
+            padding-left: 14px;
+            position: relative;
+            line-height: 1.5;
+        }
+
+        .complexity-reasons li::before {
+            content: '›';
+            position: absolute;
+            left: 0;
+            color: var(--purple);
+        }
+
+        .complexity-warnings {
+            border: 1px solid rgba(255,214,10,.25);
+            background: rgba(255,214,10,.04);
+            border-radius: 10px;
+            padding: 10px 12px;
+        }
+
+        .complexity-warnings-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: var(--yellow);
+            margin-bottom: 6px;
+        }
+
+        .complexity-warnings li {
+            font-size: 0.74rem;
+            color: var(--muted);
+            line-height: 1.5;
+            list-style: none;
+            padding-left: 14px;
+            position: relative;
+        }
+
+        .complexity-warnings li::before {
+            content: '⚠';
+            position: absolute;
+            left: 0;
+        }
+
+        .complexity-disclaimer {
+            font-size: 0.68rem;
+            color: var(--muted);
+            font-style: italic;
+            border-top: 1px solid var(--border);
+            padding-top: 10px;
+            line-height: 1.5;
+        }
+
+        .complexity-notfound {
+            padding: 1rem;
+            color: var(--muted);
+            font-size: 0.85rem;
+        }
+
+        @media (max-width: 900px) {
+            .complexity-cards { grid-template-columns: 1fr; }
+        }
+
+        /* ── Player bar ── */
+        .player-bar {
+            border-top: 1px solid var(--border);
+            background: rgba(7,8,13,.9);
+            backdrop-filter: blur(16px);
+            padding: .75rem 1.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            flex-shrink: 0;
+        }
+
+        .player-btns { display: flex; gap: 6px; }
+
+        .p-btn {
+            width: 34px; height: 34px;
+            border-radius: 50%;
+            border: 1px solid var(--border);
+            background: rgba(255,255,255,.03);
+            color: var(--text);
+            font-size: .9rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all .2s;
+        }
+
+        .p-btn:hover { background: rgba(255,255,255,.07); }
+
+        .p-btn.primary {
+            background: var(--grad);
+            border: none;
+            color: #fff;
+            box-shadow: 0 3px 10px rgba(0,229,255,.2);
+        }
+
+        .step-counter {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+
+        .action-badge {
+            font-size: 0.68rem;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 20px;
+            background: rgba(255,255,255,.04);
+            border: 1px solid var(--border);
+            color: var(--muted);
+            white-space: nowrap;
+            transition: all .2s ease;
+        }
+
+        .progress-track {
+            height: 3px;
+            background: rgba(255,255,255,.05);
+            flex-shrink: 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 0%;
+            background: var(--grad);
+            transition: width .25s ease;
+        }
+
+        .explanation-box {
+            flex: 1;
+            max-width: 55%;
+            border-left: 3px solid var(--purple);
+            padding-left: 10px;
+            font-size: 0.78rem;
+            color: var(--muted);
+            line-height: 1.5;
+        }
+
+        .explanation-box b { color: var(--purple); }
+        .explanation-box code {
+            font-family: 'Fira Code', monospace;
+            font-size: 0.75rem;
+            background: rgba(255,255,255,.05);
+            border-radius: 3px;
+            padding: 1px 5px;
+        }
+
+        .speed-ctrl {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+            min-width: 90px;
+        }
+
+        .speed-label { font-size: 0.65rem; color: var(--muted); }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--cyan);
+            height: 4px;
+            background: rgba(255,255,255,.08);
+            border-radius: 2px;
+        }
+
+        /* ── Extension banner ── */
+        .ext-banner {
+            margin: 0 1.5rem 0;
+            padding: 10px 16px;
+            background: rgba(157,78,221,.05);
+            border: 1px solid rgba(157,78,221,.18);
+            border-radius: 10px;
+            font-size: 0.8rem;
+            color: var(--muted);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .ext-banner strong { color: var(--text); }
+
+        /* ── Animations ── */
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 6px var(--cyan); }
+            100% { transform: scale(1.3); box-shadow: 0 0 14px var(--cyan); }
+        }
+
+        /* ── Responsive ── */
+        @media (max-width: 900px) {
+            .workspace {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto auto 1fr;
+            }
+            .input-panel { grid-column: 1; grid-row: 1; border-right: none; }
+            .code-panel  { grid-column: 1; grid-row: 2; border-right: none; min-height: 220px; }
+            .right-panel { grid-column: 1; grid-row: 3; }
+            .player-bar  { flex-wrap: wrap; }
+            .explanation-box { max-width: 100%; }
+        }
+    </style>
+
+    <link rel="stylesheet" href="https://pyscript.net/releases/2024.1.1/core.css">
+    <script type="module" src="https://pyscript.net/releases/2024.1.1/core.js"></script>
+</head>
+<body>
+
+<!-- ── Top bar ── -->
+<header class="topbar">
+    <div class="brand">
+        <div class="brand-dot"></div>
+        <span class="brand-name">LeetTutor</span>
+    </div>
+    <div class="topbar-right">
+        <div id="badge-engine" class="badge-engine">
+            <div class="spinner-sm"></div>
+            <span>Initializing Python…</span>
+        </div>
+        <span class="ext-badge" title="The Chrome extension auto-imports code from the LeetCode editor, saving you the paste step. See the /extension folder in the repo.">
+            🔌 Chrome Extension Available
+        </span>
+    </div>
+</header>
+
+<!-- ── Extension hint ── -->
+<div class="ext-banner" id="ext-banner">
+    <span>💡</span>
+    <span>
+        <strong>Tip:</strong> Install the companion Chrome extension to auto-import code directly from the LeetCode editor — no copy-paste needed.
+        <a href="https://github.com/vkDemon1/leettutor#chrome-extension" style="color:var(--cyan); text-decoration:none;" target="_blank">Learn more →</a>
+    </span>
+</div>
+
+<!-- ── Workspace ── -->
+<div class="workspace">
+
+    <!-- Input panel -->
+    <div class="input-panel">
+        <div class="panel-label">Paste your Python solution</div>
+        <textarea id="code-textarea" class="code-textarea" spellcheck="false" placeholder="class Solution:
+    def twoSum(self, nums: List[int], target: int) -> List[int]:
+        seen = {}
+        for i, n in enumerate(nums):
+            diff = target - n
+            if diff in seen:
+                return [seen[diff], i]
+            seen[n] = i"></textarea>
+
+        <div class="example-btns">
+            <span style="font-size:0.7rem; color:var(--muted); align-self:center;">Examples:</span>
+            <button class="example-btn" data-example="twosum">Two Sum</button>
+            <button class="example-btn" data-example="reverse">Reverse LL</button>
+            <button class="example-btn" data-example="binsearch">Binary Search</button>
+            <button class="example-btn" data-example="maxsubarray">Max Subarray</button>
+        </div>
+
+        <div class="panel-label" style="margin-top:4px;">Function call with test inputs</div>
+        <div class="call-row">
+            <span class="call-prefix">_result =</span>
+            <input type="text" id="call-input" class="call-input"
+                   value="Solution().twoSum([2,7,11,15], 9)"
+                   placeholder="Solution().twoSum([2,7,11,15], 9)">
+            <button id="run-btn" class="run-btn" disabled>▶ Trace</button>
+        </div>
+        <div id="input-error" class="input-error"></div>
+        <div id="truncation-warning" class="truncation-warning"></div>
+    </div>
+
+    <!-- Code view -->
+    <div class="code-panel">
+        <div class="code-panel-header">
+            <span class="panel-label" style="margin:0;">Execution trace — highlighted line = where Python is right now</span>
+            <div class="code-legend">
+                <div class="legend-item"><div class="legend-bar last"></div><span>Just ran</span></div>
+                <div class="legend-item"><div class="legend-bar next"></div><span>About to run</span></div>
+            </div>
+        </div>
+        <div class="code-view" id="code-view">
+            <div class="code-placeholder">
+                Paste your solution above and click <b>▶ Trace</b> to begin.
+            </div>
+        </div>
+    </div>
+
+    <!-- Memory + Trace tabs -->
+    <div class="right-panel">
+        <div class="tab-bar">
+            <button class="tab-btn active" id="tab-memory">Memory & Variables</button>
+            <button class="tab-btn" id="tab-matrix">Trace History</button>
+            <button class="tab-btn" id="tab-complexity">Complexity</button>
+        </div>
+
+        <div class="tab-content active" id="content-memory">
+            <div id="memory-body" class="memory-body">
+                <p class="empty-note" style="padding:1rem;">Run a trace to inspect variables.</p>
+            </div>
+        </div>
+
+        <div class="tab-content" id="content-matrix">
+            <div class="trace-scroll">
+                <table class="trace-table" id="trace-table">
+                    <thead><tr><th>#</th><th>Line</th><th>Variables</th></tr></thead>
+                    <tbody id="trace-tbody">
+                        <tr><td colspan="3" class="empty-note" style="padding:1rem; border:none;">No trace loaded.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-content" id="content-complexity">
+            <div id="complexity-body" class="complexity-body">
+                <p class="empty-note" style="padding:1rem;">Run a trace to see an estimated time/space complexity for your code.</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── Progress bar ── -->
+<div class="progress-track"><div class="progress-fill" id="progress-fill"></div></div>
+
+<!-- ── Player bar ── -->
+<div class="player-bar">
+    <div class="player-btns">
+        <button class="p-btn" id="btn-reset" title="Back to start">↺</button>
+        <button class="p-btn" id="btn-prev"  title="Step back">⏮</button>
+        <button class="p-btn primary" id="btn-play" title="Play">▶</button>
+        <button class="p-btn" id="btn-next"  title="Step forward">⏭</button>
+    </div>
+    <span class="step-counter" id="step-counter">Step 0 / 0</span>
+    <span class="action-badge" id="action-badge"></span>
+    <div class="explanation-box" id="explanation-box">
+        Paste code and click <b>▶ Trace</b> to begin stepping through execution.
+    </div>
+    <div class="speed-ctrl">
+        <span class="speed-label">Speed</span>
+        <input type="range" id="speed-slider" min="100" max="1500" value="800" step="50">
+    </div>
+</div>
+
+<!-- Python tracer + complexity analyzer -->
+<script type="py" src="python_tracer.py"></script>
+<script type="py" src="complexity_analyzer.py"></script>
+
+<script>
+// ── state ──────────────────────────────────────────────────────────────────
+const S = {
+    isPyLoaded: false,
+    steps: [],
+    total: 0,
+    idx: 0,
+    playing: false,
+    playTimer: null,
+    speed: 800,
+    code: '',
+    // PREAMBLE_LINES is set from Python once the tracer loads.
+    // Until then we use the current known value as a safe default.
+    preambleLines: 44,
+};
+
+// ── DOM ────────────────────────────────────────────────────────────────────
+const badgeEl     = document.getElementById('badge-engine');
+const runBtn      = document.getElementById('run-btn');
+const codeTA      = document.getElementById('code-textarea');
+const callInput   = document.getElementById('call-input');
+const inputError  = document.getElementById('input-error');
+const truncationWarning = document.getElementById('truncation-warning');
+const codeView    = document.getElementById('code-view');
+const memBody     = document.getElementById('memory-body');
+const traceTable  = document.getElementById('trace-table');
+const traceTbody  = document.getElementById('trace-tbody');
+const stepCounter = document.getElementById('step-counter');
+const actionBadge = document.getElementById('action-badge');
+const progressFill = document.getElementById('progress-fill');
+const explBox     = document.getElementById('explanation-box');
+
+const btnPlay  = document.getElementById('btn-play');
+const btnPrev  = document.getElementById('btn-prev');
+const btnNext  = document.getElementById('btn-next');
+const btnReset = document.getElementById('btn-reset');
+const speedSlider = document.getElementById('speed-slider');
+
+const tabMemory = document.getElementById('tab-memory');
+const tabMatrix = document.getElementById('tab-matrix');
+const tabComplexity = document.getElementById('tab-complexity');
+const contentMemory = document.getElementById('content-memory');
+const contentMatrix = document.getElementById('content-matrix');
+const contentComplexity = document.getElementById('content-complexity');
+const complexityBody = document.getElementById('complexity-body');
+
+// ── Python loaded callback ─────────────────────────────────────────────────
+window.onPythonLoaded = function() {
+    if (S.isPyLoaded) return;
+    S.isPyLoaded = true;
+    // Sync the preamble offset from Python so line numbers are always correct.
+    if (typeof window.TRACER_PREAMBLE_LINES === 'number') {
+        S.preambleLines = window.TRACER_PREAMBLE_LINES;
+    }
+    badgeEl.className = 'badge-engine ready';
+    badgeEl.innerHTML = '<div class="dot"></div><span>Python ready</span>';
+    runBtn.disabled = false;
+
+    if (pendingUrlImport) {
+        pendingUrlImport = false;
+        runTrace();
+    }
+};
+
+// ── Tab switching ──────────────────────────────────────────────────────────
+tabMemory.addEventListener('click', () => switchTab('memory'));
+tabMatrix.addEventListener('click', () => switchTab('matrix'));
+tabComplexity.addEventListener('click', () => switchTab('complexity'));
+
+function switchTab(name) {
+    [tabMemory, tabMatrix, tabComplexity].forEach(b => b.classList.remove('active'));
+    [contentMemory, contentMatrix, contentComplexity].forEach(c => c.classList.remove('active'));
+    if (name === 'memory')          { tabMemory.classList.add('active');      contentMemory.classList.add('active'); }
+    else if (name === 'matrix')     { tabMatrix.classList.add('active');      contentMatrix.classList.add('active'); }
+    else                            { tabComplexity.classList.add('active');  contentComplexity.classList.add('active'); }
+}
+
+// ── Example snippets ───────────────────────────────────────────────────────
+const EXAMPLES = {
+    twosum: {
+        code: `class Solution:
+    def twoSum(self, nums: List[int], target: int) -> List[int]:
+        seen = {}
+        for i, n in enumerate(nums):
+            diff = target - n
+            if diff in seen:
+                return [seen[diff], i]
+            seen[n] = i`,
+        call: 'Solution().twoSum([2, 7, 11, 15], 9)',
+    },
+    reverse: {
+        code: `class Solution:
+    def reverseList(self, head: Optional[ListNode]) -> Optional[ListNode]:
+        prev = None
+        curr = head
+        while curr:
+            nxt = curr.next
+            curr.next = prev
+            prev = curr
+            curr = nxt
+        return prev`,
+        call: 'Solution().reverseList(to_list_node([1, 2, 3, 4, 5]))',
+    },
+    binsearch: {
+        code: `class Solution:
+    def search(self, nums: List[int], target: int) -> int:
+        lo, hi = 0, len(nums) - 1
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            if nums[mid] == target:
+                return mid
+            elif nums[mid] < target:
+                lo = mid + 1
+            else:
+                hi = mid - 1
+        return -1`,
+        call: 'Solution().search([-1, 0, 3, 5, 9, 12], 9)',
+    },
+    maxsubarray: {
+        code: `class Solution:
+    def maxSubArray(self, nums: List[int]) -> int:
+        max_sum = nums[0]
+        curr = nums[0]
+        for n in nums[1:]:
+            curr = max(n, curr + n)
+            max_sum = max(max_sum, curr)
+        return max_sum`,
+        call: 'Solution().maxSubArray([-2, 1, -3, 4, -1, 2, 1, -5, 4])',
+    },
+};
+
+document.querySelectorAll('.example-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        const ex = EXAMPLES[btn.dataset.example];
+        if (!ex) return;
+        codeTA.value = ex.code;
+        callInput.value = ex.call;
+        clearError();
+        if (S.isPyLoaded) runTrace();
+    });
+});
+
+// ── Run trace ──────────────────────────────────────────────────────────────
+runBtn.addEventListener('click', runTrace);
+
+// Also run on Ctrl/Cmd+Enter inside the textarea
+codeTA.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') runTrace();
+});
+
+function clearError() {
+    inputError.style.display = 'none';
+    inputError.textContent = '';
+}
+
+function showError(msg) {
+    inputError.textContent = msg;
+    inputError.style.display = 'block';
+}
+
+function runTrace() {
+    if (!S.isPyLoaded) return;
+    const code = codeTA.value.trim();
+    const call = callInput.value.trim();
+    clearError();
+    hideTruncationWarning();
+
+    if (!code) { showError('Paste your Python code above.'); return; }
+    if (!call) { showError('Enter a function call with test inputs.'); return; }
+
+    pause();
+
+    // Render the code view immediately so there is no blank-then-flash
+    S.code = code;
+    renderCodeLines(code);
+    explBox.innerHTML = 'Running trace…';
+
+    let jsonResult;
+    try {
+        jsonResult = window.executePythonTracer(code, call);
+    } catch (err) {
+        showError(`Engine error: ${err.message || err}`);
+        return;
+    }
+
+    const parsed = JSON.parse(jsonResult);
+    S.steps = parsed.steps;
+    S.total = S.steps.length;
+    S.idx   = 0;
+
+    if (parsed.truncated) {
+        showTruncationWarning(parsed.truncated.message);
+    }
+
+    if (S.total === 0) {
+        showError('Trace returned 0 steps. Check that the function name in the call matches your code.');
+        return;
+    }
+
+    // Build trace matrix table
+    buildTraceMatrix();
+    runComplexityAnalysis(code, call);
+
+    renderStep(0);
+}
+
+function showTruncationWarning(message) {
+    truncationWarning.textContent = `✂️ ${message}`;
+    truncationWarning.style.display = 'block';
+}
+
+function hideTruncationWarning() {
+    truncationWarning.style.display = 'none';
+    truncationWarning.textContent = '';
+}
+
+// ── Complexity analysis ─────────────────────────────────────────────────────
+const BIGO_COLOR = {
+    'O(1)': 'var(--green)', 'O(log n)': 'var(--green)',
+    'O(n)': 'var(--cyan)', 'O(n log n)': 'var(--cyan)',
+    'O(n^2)': 'var(--yellow)', 'O(n^2 log n)': 'var(--yellow)', 'O(n^3)': 'var(--yellow)',
+    'O(2^n)': 'var(--pink)', 'O(n!)': 'var(--pink)',
+    'unknown': 'var(--muted)',
+};
+
+function extractFunctionName(callString) {
+    // Prefer the Python AST-based extractor — it correctly finds the
+    // OUTERMOST call even when arguments contain nested calls, e.g.
+    // `Solution().maxDepth(to_tree_node([...]))` must resolve to
+    // "maxDepth", not "to_tree_node". A regex scan can't distinguish
+    // nesting reliably, so it's only a defensive fallback.
+    if (window.extractCallFunctionName) {
+        const name = window.extractCallFunctionName(callString);
+        if (name) return name;
+    }
+    const match = callString.match(/^\s*(?:[a-zA-Z_]\w*\s*\(\s*\)\s*\.)?([a-zA-Z_]\w*)\s*\(/);
+    return match ? match[1] : null;
+}
+
+function runComplexityAnalysis(code, call) {
+    if (!window.analyzeComplexity) {
+        complexityBody.innerHTML = '<p class="complexity-notfound">Complexity analyzer not loaded.</p>';
+        return;
+    }
+    const fnName = extractFunctionName(call);
+    if (!fnName) {
+        complexityBody.innerHTML = '<p class="complexity-notfound">Could not determine which function to analyze from the call string.</p>';
+        return;
+    }
+    let result;
+    try {
+        result = JSON.parse(window.analyzeComplexity(code, fnName));
+    } catch (err) {
+        complexityBody.innerHTML = `<p class="complexity-notfound">Analyzer error: ${escH(err.message || err)}</p>`;
+        return;
+    }
+    renderComplexity(result);
+}
+
+function complexityCardHtml(title, data, idPrefix) {
+    const color = BIGO_COLOR[data.class] || 'var(--muted)';
+    const reasonItems = data.reasons.map(r => `<li>${escH(r)}</li>`).join('');
+    return `
+        <div class="complexity-card">
+            <div class="complexity-card-label">${title}</div>
+            <div>
+                <span class="complexity-badge-big" style="color:${color}; background:${color}1a; border:1px solid ${color}55;">${escH(data.class)}</span>
+                <span class="complexity-confidence">${data.confidence !== 'none' ? data.confidence + ' confidence' : ''}</span>
+            </div>
+            <button class="complexity-why-toggle" data-target="${idPrefix}-reasons">Why? (${data.reasons.length})</button>
+            <ul class="complexity-reasons" id="${idPrefix}-reasons">${reasonItems}</ul>
+        </div>
+    `;
+}
+
+function renderComplexity(result) {
+    if (!result.found) {
+        complexityBody.innerHTML = `<p class="complexity-notfound">${escH(result.time.reasons[0] || 'Could not analyze this function.')}</p>`;
+        return;
+    }
+
+    const warningsHtml = result.warnings.length ? `
+        <div class="complexity-warnings">
+            <div class="complexity-warnings-label">Heads up</div>
+            <ul>${result.warnings.map(w => `<li>${escH(w)}</li>`).join('')}</ul>
+        </div>
+    ` : '';
+
+    complexityBody.innerHTML = `
+        <div class="complexity-cards">
+            ${complexityCardHtml('Time', result.time, 'time')}
+            ${complexityCardHtml('Space', result.space, 'space')}
+        </div>
+        ${warningsHtml}
+        <div class="complexity-disclaimer">
+            📊 Heuristic estimate from <code>${escH(result.function)}()</code>'s static structure (loop nesting, recursion shape, sort/memo usage) —
+            not a formal proof. Complex control flow, calls into other helper functions, or unusual patterns can fool it. Use it as a sanity check, not ground truth.
+        </div>
+    `;
+
+    complexityBody.querySelectorAll('.complexity-why-toggle').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const list = document.getElementById(btn.dataset.target);
+            if (list) list.classList.toggle('open');
+        });
+    });
+}
+
+// ── Code renderer ──────────────────────────────────────────────────────────
+function renderCodeLines(code) {
+    codeView.innerHTML = '';
+    code.split('\n').forEach((line, i) => {
+        const row = document.createElement('div');
+        row.className = 'code-row';
+        row.id = `cr-${i + 1}`;
+
+        const num = document.createElement('span');
+        num.className = 'line-num';
+        num.textContent = i + 1;
+
+        const text = document.createElement('span');
+        text.className = 'line-text';
+        text.textContent = line || ' ';
+
+        row.append(num, text);
+        codeView.appendChild(row);
+    });
+}
+
+function highlightLines(lastLine, nextLine) {
+    codeView.querySelectorAll('.code-row').forEach(r => {
+        r.classList.remove('line-last', 'line-next');
+    });
+    if (lastLine > 0) {
+        const r = document.getElementById(`cr-${lastLine}`);
+        if (r) { r.classList.add('line-last'); }
+    }
+    if (nextLine > 0) {
+        const r = document.getElementById(`cr-${nextLine}`);
+        if (r) {
+            r.classList.add('line-next');
+            r.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    }
+}
+
+// ── Action tag metadata ─────────────────────────────────────────────────
+const ACTION_META = {
+    loop:    { label: 'Loop',    color: 'var(--cyan)' },
+    branch:  { label: 'Branch',  color: 'var(--yellow)' },
+    return:  { label: 'Return',  color: 'var(--green)' },
+    assign:  { label: 'Assign',  color: 'var(--purple)' },
+    update:  { label: 'Update',  color: 'var(--pink)' },
+    control: { label: 'Control', color: 'var(--muted)' },
+    call:    { label: 'Call',    color: 'var(--cyan)' },
+    define:  { label: 'Define',  color: 'var(--muted)' },
+};
+
+// ── Step rendering ─────────────────────────────────────────────────────────
+function renderStep(idx) {
+    if (!S.steps.length) return;
+    const step = S.steps[idx];
+    if (!step) return;
+
+    S.idx = idx;
+    stepCounter.textContent = `Step ${idx + 1} / ${S.total}`;
+    progressFill.style.width = `${((idx + 1) / S.total) * 100}%`;
+
+    if (step.error) {
+        actionBadge.textContent = 'Error';
+        actionBadge.style.color = 'var(--pink)';
+        actionBadge.style.borderColor = 'rgba(255,51,102,.3)';
+        const userLine = step.line - S.preambleLines;
+        showError(`${step.error_type || 'Error'} on line ${userLine}: ${step.error}`);
+        highlightLines(userLine, -1);
+        explBox.innerHTML = `<b style="color:var(--pink);">${step.error_type || 'Error'} on line ${userLine}:</b> ${escH(step.error)}`;
+        return;
+    }
+
+    if (step.isResult) {
+        actionBadge.textContent = '✅ Result';
+        actionBadge.style.color = 'var(--green)';
+        actionBadge.style.borderColor = 'rgba(0,230,118,.3)';
+    } else {
+        const meta = ACTION_META[step.action];
+        actionBadge.textContent = meta ? meta.label : '—';
+        actionBadge.style.color = meta ? meta.color : 'var(--muted)';
+        actionBadge.style.borderColor = 'var(--border)';
+    }
+
+    const userLine = step.line - S.preambleLines;
+    const prevStep = idx > 0 ? S.steps[idx - 1] : null;
+    const prevUserLine = prevStep && !prevStep.error ? prevStep.line - S.preambleLines : -1;
+
+    // The synthetic "_result = (...)" line lives past the end of the
+    // pasted code, so there's no matching row in the code panel — only
+    // highlight lines that actually exist in the user's textarea.
+    highlightLines(prevUserLine, document.getElementById(`cr-${userLine}`) ? userLine : -1);
+
+    renderMemory(step, idx);
+    renderExplanation(step, userLine);
+    highlightTraceRow(idx);
+}
+
+// ── Memory inspector renderer — full call stack, outermost to innermost ────
+function renderMemory(step, idx) {
+    memBody.innerHTML = '';
+
+    // Result banner takes over the panel when execution has finished.
+    if (step.isResult) {
+        const inner = step.callStack[step.callStack.length - 1];
+        const resultVal = inner.variables['_result'];
+        const banner = document.createElement('div');
+        banner.className = 'result-banner';
+        const label = document.createElement('div');
+        label.className = 'result-banner-label';
+        label.innerHTML = `✅ Function returned <span class="var-type">[${typeLabel(resultVal)}]</span>`;
+        banner.appendChild(label);
+        banner.appendChild(buildVisual(resultVal));
+        memBody.appendChild(banner);
+    }
+
+    const stack = step.callStack || [];
+    stack.forEach((frame, frameIdx) => {
+        const isActive = frameIdx === stack.length - 1;
+        const card = document.createElement('div');
+        card.className = 'frame-card' + (isActive ? ' active' : '');
+
+        const header = document.createElement('div');
+        header.className = 'frame-header';
+        header.innerHTML = `<span>${frame.function === 'Global' ? '🌐 Global scope' : `<code>${escH(frame.function)}()</code>`}</span>${isActive ? '<span class="frame-active-badge">current</span>' : ''}`;
+        card.appendChild(header);
+
+        const vars = document.createElement('div');
+        vars.className = 'frame-vars';
+
+        const entries = Object.entries(frame.variables || {}).filter(([name]) => name !== '_result');
+        if (entries.length === 0) {
+            vars.innerHTML = '<span class="empty-note">No local variables yet.</span>';
+        } else {
+            const prevVars = isActive ? getPrevVarsForStep(idx) : {};
+            entries.forEach(([name, val]) => {
+                const changed = isActive && JSON.stringify(prevVars[name]) !== JSON.stringify(val) && name in prevVars;
+                vars.appendChild(buildVarBlock(name, val, changed));
+            });
+        }
+
+        card.appendChild(vars);
+        memBody.appendChild(card);
+    });
+}
+
+// Finds the variable set from the most recent previous step in the SAME
+// function call instance (matched by function name + stack depth), so a
+// variable is only flagged "changed" relative to its own frame's history —
+// not compared across unrelated recursive calls or sibling frames.
+function getPrevVarsForStep(idx) {
+    const cur = S.steps[idx];
+    if (!cur) return {};
+    for (let i = idx - 1; i >= 0; i--) {
+        const st = S.steps[i];
+        if (st.error) continue;
+        if (st.stackDepth < cur.stackDepth) break;
+        if (st.function === cur.function && st.stackDepth === cur.stackDepth) {
+            const cs = st.callStack || [];
+            return cs.length ? cs[cs.length - 1].variables : {};
+        }
+    }
+    return {};
+}
+
+function buildVarBlock(name, val, changed) {
+    const block = document.createElement('div');
+    block.className = 'var-block' + (changed ? ' var-changed' : '');
+
+    const meta = document.createElement('div');
+    meta.className = 'var-meta';
+    meta.innerHTML = `<span class="var-name">${escH(name)}</span><span class="var-type">[${typeLabel(val)}]</span>${changed ? '<span class="changed-badge">changed</span>' : ''}`;
+    block.appendChild(meta);
+
+    block.appendChild(buildVisual(val));
+    return block;
+}
+
+function typeLabel(val) {
+    if (val === null) return 'None';
+    if (typeof val === 'object' && val.__type__) return val.__type__;
+    if (Array.isArray(val)) {
+        if (val.length > 0 && Array.isArray(val[0])) return `matrix ${val.length}×${val[0].length}`;
+        return `list[${val.length}]`;
+    }
+    return typeof val;
+}
+
+function buildVisual(val) {
+    // null / None
+    if (val === null) {
+        const d = document.createElement('span');
+        d.className = 'prim-val';
+        d.style.color = 'var(--muted)';
+        d.textContent = 'None';
+        return d;
+    }
+
+    const t = val?.__type__;
+
+    // LinkedList
+    if (t === 'ListNode') {
+        const chain = document.createElement('div');
+        chain.className = 'vis-list';
+        let cur = val;
+        let guard = 0;
+        while (cur && guard++ < 60) {
+            const node = document.createElement('div');
+            node.className = 'list-node';
+            node.textContent = cur.val ?? '?';
+            chain.appendChild(node);
+            const arr = document.createElement('span');
+            arr.className = 'list-arrow';
+            arr.textContent = '→';
+            chain.appendChild(arr);
+            cur = cur.next;
+        }
+        const nil = document.createElement('span');
+        nil.className = 'list-null';
+        nil.textContent = 'None';
+        chain.appendChild(nil);
+        return chain;
+    }
+
+    // TreeNode
+    if (t === 'TreeNode') {
+        const wrap = document.createElement('div');
+        wrap.className = 'vis-tree';
+        wrap.appendChild(buildTreeHtml(val));
+        return wrap;
+    }
+
+    // Tuple
+    if (t === 'tuple') {
+        return buildVisual(val.items);
+    }
+
+    // Set
+    if (t === 'set') {
+        const s = document.createElement('div');
+        s.className = 'vis-set';
+        (val.items || []).forEach(item => {
+            const el = document.createElement('span');
+            el.className = 'set-item';
+            el.textContent = JSON.stringify(item);
+            s.appendChild(el);
+        });
+        if (!val.items?.length) { const e = document.createElement('span'); e.className='empty-note'; e.textContent='{empty}'; s.appendChild(e); }
+        return s;
+    }
+
+    // Generic dict
+    if (t && !['ListNode','TreeNode','tuple','set'].includes(t)) {
+        const map = document.createElement('div');
+        map.className = 'vis-map';
+        Object.entries(val).forEach(([k, v]) => {
+            if (k === '__type__') return;
+            const entry = document.createElement('div');
+            entry.className = 'map-entry';
+            entry.innerHTML = `<div class="map-key">${escH(String(k))}</div><div class="map-val-cell">${escH(String(v))}</div>`;
+            map.appendChild(entry);
+        });
+        return map;
+    }
+
+    // 2-D matrix (list of lists)
+    if (Array.isArray(val) && val.length > 0 && Array.isArray(val[0])) {
+        const tbl = document.createElement('table');
+        tbl.className = 'vis-matrix';
+        val.forEach(row => {
+            const tr = document.createElement('tr');
+            row.forEach(cell => {
+                const td = document.createElement('td');
+                td.textContent = cell ?? 'null';
+                tr.appendChild(td);
+            });
+            tbl.appendChild(tr);
+        });
+        return tbl;
+    }
+
+    // 1-D array
+    if (Array.isArray(val)) {
+        const tape = document.createElement('div');
+        tape.className = 'vis-array';
+        if (val.length === 0) {
+            const e = document.createElement('span'); e.className='empty-note'; e.textContent='[]'; tape.appendChild(e);
+        } else {
+            val.forEach((item, i) => {
+                const cell = document.createElement('div');
+                cell.className = 'arr-cell';
+                cell.innerHTML = `<span class="arr-val">${escH(String(item))}</span><span class="arr-idx">${i}</span>`;
+                tape.appendChild(cell);
+            });
+        }
+        return tape;
+    }
+
+    // Plain dict
+    if (typeof val === 'object' && val !== null) {
+        const map = document.createElement('div');
+        map.className = 'vis-map';
+        const entries = Object.entries(val).filter(([k]) => k !== '__type__');
+        if (!entries.length) {
+            const e = document.createElement('span'); e.className='empty-note'; e.textContent='{empty}'; map.appendChild(e);
+        } else {
+            entries.forEach(([k, v]) => {
+                const entry = document.createElement('div');
+                entry.className = 'map-entry';
+                entry.innerHTML = `<div class="map-key">${escH(String(k))}</div><div class="map-val-cell">${escH(String(v))}</div>`;
+                map.appendChild(entry);
+            });
+        }
+        return map;
+    }
+
+    // Primitive
+    const p = document.createElement('span');
+    p.className = 'prim-val';
+    p.textContent = String(val);
+    return p;
+}
+
+function buildTreeHtml(node, label = '') {
+    const wrap = document.createElement('div');
+    if (!node || node === 'None') {
+        wrap.innerHTML = `<span class="empty-note">${label ? label + ': ' : ''}None</span>`;
+        return wrap;
+    }
+    const valEl = document.createElement('span');
+    valEl.className = 'tree-val';
+    valEl.textContent = `${label ? label + ': ' : ''}[${node.val ?? '?'}]`;
+    wrap.appendChild(valEl);
+
+    if (node.left !== undefined || node.right !== undefined) {
+        const children = document.createElement('div');
+        children.className = 'tree-child';
+        children.appendChild(buildTreeHtml(node.left, 'L'));
+        children.appendChild(buildTreeHtml(node.right, 'R'));
+        wrap.appendChild(children);
+    }
+    return wrap;
+}
+
+// ── Explanation bar ────────────────────────────────────────────────────────
+function renderExplanation(step, userLine) {
+    if (step.isResult) {
+        explBox.innerHTML = `<b style="color:var(--green);">✅ Done —</b> the function has returned. Check the result banner above.`;
+        return;
+    }
+
+    const meta = ACTION_META[step.action];
+    const tag = meta ? `<span style="color:${meta.color}; font-weight:700;">[${meta.label}]</span> ` : '';
+    const where = step.function === 'Global' ? 'at global scope' : `inside <code>${escH(step.function)}()</code>`;
+    const codeText = (step.lineText || '').trim();
+
+    explBox.innerHTML = codeText
+        ? `${tag}Running line ${userLine} ${where}: <code>${escH(codeText)}</code>`
+        : `${tag}Executing ${where}.`;
+}
+
+// ── Trace matrix table ─────────────────────────────────────────────────────
+function innermostVars(step) {
+    if (step.error || !step.callStack || !step.callStack.length) return {};
+    const vars = step.callStack[step.callStack.length - 1].variables || {};
+    const { _result, ...rest } = vars;
+    return rest;
+}
+
+function buildTraceMatrix() {
+    const allVarNames = new Set();
+    S.steps.forEach(s => Object.keys(innermostVars(s)).forEach(v => allVarNames.add(v)));
+    const vars = [...allVarNames];
+
+    const thead = traceTable.querySelector('thead');
+    thead.innerHTML = `<tr><th>#</th><th>Line</th><th>Action</th><th>Frame</th>${vars.map(v => `<th>${escH(v)}</th>`).join('')}</tr>`;
+
+    traceTbody.innerHTML = '';
+    S.steps.forEach((step, i) => {
+        const tr = document.createElement('tr');
+        tr.id = `tr-${i}`;
+        tr.addEventListener('click', () => { pause(); renderStep(i); });
+
+        const userLine = step.error ? '!' : step.line - S.preambleLines;
+        const meta = ACTION_META[step.action];
+        const actionCell = step.error
+            ? `<span style="color:var(--pink);">error</span>`
+            : (meta ? `<span style="color:${meta.color};">${meta.label}</span>` : '-');
+        const frame = step.error ? '-' : (step.isResult ? '✅ result' : escH(step.function || '-'));
+        const stepVars = innermostVars(step);
+
+        tr.innerHTML = `<td style="color:var(--cyan);font-weight:700">#${i+1}</td><td>${userLine}</td><td>${actionCell}</td><td>${frame}</td>${vars.map(v => {
+            const raw = stepVars[v];
+            let disp = '-';
+            if (raw !== undefined) {
+                if (raw === null) disp = 'None';
+                else if (typeof raw === 'object') disp = raw.__type__ ? `${raw.__type__}(…)` : JSON.stringify(raw).slice(0, 30);
+                else disp = String(raw);
+            }
+            return `<td>${escH(disp)}</td>`;
+        }).join('')}`;
+        traceTbody.appendChild(tr);
+    });
+}
+
+function highlightTraceRow(idx) {
+    traceTbody.querySelectorAll('tr').forEach(r => r.classList.remove('active'));
+    const row = document.getElementById(`tr-${idx}`);
+    if (row) { row.classList.add('active'); row.scrollIntoView({ block: 'nearest' }); }
+}
+
+// ── Player controls ────────────────────────────────────────────────────────
+btnPlay.addEventListener('click', togglePlay);
+btnNext.addEventListener('click', () => { pause(); if (S.idx < S.total - 1) renderStep(S.idx + 1); });
+btnPrev.addEventListener('click', () => { pause(); if (S.idx > 0) renderStep(S.idx - 1); });
+btnReset.addEventListener('click', () => { pause(); renderStep(0); });
+speedSlider.addEventListener('input', e => { S.speed = 1600 - parseInt(e.target.value); });
+
+function togglePlay() {
+    if (!S.total) return;
+    if (S.playing) { pause(); } else { play(); }
+}
+
+function play() {
+    if (S.idx >= S.total - 1) S.idx = 0;
+    S.playing = true;
+    btnPlay.textContent = '⏸';
+    loop();
+}
+
+function loop() {
+    if (!S.playing) return;
+    renderStep(S.idx);
+    if (S.idx < S.total - 1) {
+        S.idx++;
+        S.playTimer = setTimeout(loop, S.speed);
+    } else {
+        pause();
+    }
+}
+
+function pause() {
+    S.playing = false;
+    btnPlay.textContent = '▶';
+    if (S.playTimer) { clearTimeout(S.playTimer); S.playTimer = null; }
+}
+
+// ── URL-param code import (primary extension handoff mechanism) ──────────
+// The companion Chrome extension opens a new tab to:
+//   index.html?code=<base64>&call=<base64>
+// This is far more robust than postMessage/iframe embedding: it works
+// cross-origin with zero coupling, and the resulting URL is itself
+// shareable (e.g. paste a link in Slack to show someone your trace setup).
+function loadFromUrlParams() {
+    const params = new URLSearchParams(window.location.search);
+    const codeParam = params.get('code');
+    const callParam = params.get('call');
+
+    if (codeParam) {
+        try {
+            codeTA.value = decodeURIComponent(escape(atob(codeParam)));
+        } catch (e) {
+            console.warn('Failed to decode code param:', e);
+            return false;
+        }
+    }
+    if (callParam) {
+        try {
+            callInput.value = decodeURIComponent(escape(atob(callParam)));
+        } catch (e) {
+            console.warn('Failed to decode call param:', e);
+        }
+    }
+    return !!codeParam;
+}
+
+let pendingUrlImport = loadFromUrlParams();
+
+// ── postMessage receiver (secondary/legacy integration path) ──────────────
+// Kept for embedders that prefer postMessage over URL params (e.g. an
+// iframe inside another tool). The extension itself uses URL params above.
+window.addEventListener('message', e => {
+    if (!e.data || e.data.action !== 'SET_ACTIVE_CODE') return;
+    const code = (e.data.code || '').replace(/\u00A0/g, ' ');
+    if (!code) return;
+    codeTA.value = code;
+    // Auto-suggest a call signature based on the first def found
+    const match = code.match(/def\s+([a-zA-Z_]\w*)\s*\(([^)]*)\)/);
+    if (match) {
+        const fnName = match[1];
+        const isClass = code.includes('class Solution');
+        const prefix = isClass ? 'Solution().' : '';
+        const hasListNode = code.includes('ListNode');
+        const hasTreeNode = code.includes('TreeNode');
+        if (hasListNode) {
+            callInput.value = `${prefix}${fnName}(to_list_node([1, 2, 3, 4, 5]))`;
+        } else if (hasTreeNode) {
+            callInput.value = `${prefix}${fnName}(to_tree_node([1, 2, 3, None, 4]))`;
+        } else {
+            callInput.value = `${prefix}${fnName}(/* add your test inputs */)`;
+        }
+    }
+    // Auto-run if Python is already ready
+    if (S.isPyLoaded) runTrace();
+});
+
+// ── Utility ───────────────────────────────────────────────────────────────
+function escH(s) {
+    return String(s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+}
+</script>
+</body>
+</html>
