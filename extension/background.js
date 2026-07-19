@@ -1,7 +1,4 @@
-// background.js — MV3 service worker.
-// LEETTUTOR_URL points at the hosted LeetTutor page. Change this if you
-// fork the repo or run it locally (e.g. http://localhost:8000/).
-const LEETTUTOR_URL = 'http://localhost:8000/';
+const LEETTUTOR_URL = 'https://vkDemon1.github.io/leettutor/';
 
 function guessCallString(code) {
   const match = code.match(/def\s+([a-zA-Z_]\w*)\s*\(([^)]*)\)/);
